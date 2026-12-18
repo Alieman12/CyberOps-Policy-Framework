@@ -63,16 +63,13 @@ $disk=[ordered]@{}
 function Invoke-DiskTask([string]$Task,[string]$Option) {
  $log=Join-Path $out "$Task.txt"
  $err=Join-Path $out "$Task.stderr.txt"
- $proc=Start-Process -FilePath "$env:SystemRoot\System32\defrag.exe" -ArgumentList @('C:',$Option,'/U','/V') -PassThru -RedirectStandardOutput $log -RedirectStandardError $err
- $done=$proc.WaitForExit(360000)
- if (!$done) { $proc.Kill(); $proc.WaitForExit() }
- $proc.Refresh()
- $code=$proc.ExitCode
- $body=(Get-Content -LiteralPath $log -Raw) -replace '\x00',''
- $stderr=(Get-Content -LiteralPath $err -Raw) -replace '\x00',''
- $status=if (!$done) {'Timeout'} elseif ($code -eq 0 -and $body) {'Completed'} else {'Error'}
+ & "$env:SystemRoot\System32\defrag.exe" 'C:' $Option '/U' '/V' 1> $log 2> $err
+ $code=$LASTEXITCODE
+ $body=Get-Content -LiteralPath $log -Raw
+ $stderr=if (Test-Path $err) {Get-Content -LiteralPath $err -Raw} else {''}
+ $status=if ($code -eq 0 -and $body) {'Completed'} else {'Error'}
  $disk[$Task]=[ordered]@{Command="defrag C: $Option /U /V";Status=$status;ExitCode=$code;Output=$body;ErrorText=$stderr}
- if (!$stderr) { Remove-Item -LiteralPath $err }
+ if (!$stderr -and (Test-Path $err)) { Remove-Item -LiteralPath $err }
 }
 Invoke-DiskTask 'analysis' '/A'
 if ($Optimize) { Invoke-DiskTask 'maintenance' '/O' }
